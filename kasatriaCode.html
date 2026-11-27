@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kasatria Customer Visualisation</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; color: #eaf4ff; font-family: Arial, sans-serif; }
+    a { color: #8ff; }
+    #info { position: absolute; top: 12px; left: 16px; z-index: 2; color: #d9e8f5; font-size: 14px; text-shadow: 0 1px 3px #000; }
+    #status { margin-top: 6px; color: #a9c1d6; font-size: 12px; }
+    #container { width: 100%; height: 100%; }
+    #menu { position: absolute; bottom: 18px; left: 0; right: 0; z-index: 3; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 0 10px; }
+    #info, #legend, #help, #menu { visibility: hidden; }
+    button { color: #c8f7ff; background: rgba(5, 25, 42, .88); border: 1px solid rgba(127,255,255,.65); border-radius: 5px; padding: 9px 14px; cursor: pointer; font-weight: 600; }
+    button:hover, button.active { background: rgba(0,180,190,.45); color: white; }
+    #loginScreen { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: #fff; color: #202124; font-family: Arial, sans-serif; }
+    .login-card { width: min(100%, 520px); min-height: 270px; box-sizing: border-box; padding: 48px 38px; border: 1px solid #e8eaed; border-radius: 5px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 1px 4px rgba(60,64,67,.08); }
+    .login-card h1 { margin: 0 0 16px; font-size: 28px; font-weight: 500; color: #202124; }
+    .login-card p { margin: 0 0 30px; color: #5f6368; font-size: 14px; line-height: 1.5; }
+    #googleSignIn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 4px; background: #4285f4; color: #fff; font-size: 14px; font-weight: 500; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+    #googleSignIn:hover { background: #3367d6; }
+    #googleSignIn:disabled { opacity: .65; cursor: wait; }
+    .google-mark { display: inline-grid; place-items: center; width: 23px; height: 23px; border-radius: 3px; background: #fff; color: #4285f4; font-weight: 700; font-size: 17px; }
+    #loginStatus { min-height: 18px; margin-top: 18px; color: #5f6368; font-size: 12px; line-height: 1.4; }
+    .customer-card { position: relative; box-sizing: border-box; width: 180px; height: 240px; padding: 10px; border: 1px solid rgba(255,255,255,.45); border-radius: 10px; color: #fff; text-align: center; overflow: hidden; box-shadow: 0 0 14px rgba(0,0,0,.35); background: rgba(170,35,45,.72); }
+    .customer-card.low { background: rgba(180, 42, 48, .72); }
+    .customer-card.medium { background: rgba(208, 119, 24, .72); }
+    .customer-card.high { background: rgba(34, 139, 85, .72); }
+    .customer-card { padding: 12px 10px 10px; }
+    .customer-card .card-header { display: flex; justify-content: space-between; align-items: center; height: 18px; margin: 0 2px 7px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+    .customer-card img { width: 100%; height: 132px; object-fit: cover; border-radius: 2px; border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.2); margin: 0 auto 9px; display: block; }
+    .customer-card .customer-name { font-size: 13px; line-height: 1.2; font-weight: 700; max-height: 32px; overflow: hidden; overflow-wrap: anywhere; margin-top: 2px; }
+    .customer-card .customer-meta { font-size: 11px; line-height: 1.3; margin-top: 4px; overflow-wrap: anywhere; }
+    .customer-card .net-worth { display: none; }
+    #legend { position: absolute; right: 14px; top: 12px; z-index: 2; display: flex; gap: 9px; flex-wrap: wrap; justify-content: flex-end; font-size: 11px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,.45); padding: 5px 7px; border-radius: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    #help { position: absolute; bottom: 62px; left: 12px; z-index: 2; font-size: 11px; color: #a9c1d6; background: rgba(0,0,0,.35); padding: 6px 8px; border-radius: 4px; }
+    @media (max-width: 650px) { #legend { top: 58px; left: 10px; right: 10px; justify-content: flex-start; } #info { max-width: 65%; } .customer-card { transform-origin: center; } }
+  </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loginScreen">
+    <div class="login-card">
+      <h1>Welcome Back</h1>
+      <p>Sign in to continue to the Kasatria Customer Visualisation.</p>
+      <button id="googleSignIn" type="button"><span class="google-mark">G</span> Sign in with Google</button>
+      <div id="loginStatus" role="status" aria-live="polite">Use your Google account to access the customer data.</div>
+    </div>
+  </div>
+  <div id="info">
+    <strong>Kasatria Customer Visualisation</strong>
+    <div id="status">Loading customer data...</div>
+  </div>
+  <div id="legend">
+    <span class="legend-item"><i class="dot" style="background:#b42a30"></i> Below $100K</span>
+    <span class="legend-item"><i class="dot" style="background:#d07718"></i> $100K–$200K</span>
+    <span class="legend-item"><i class="dot" style="background:#228b55"></i> Above $200K</span>
+  </div>
+  <div id="container"></div>
+  <div id="help">Drag to rotate · Scroll to zoom</div>
+  <div id="menu">
+    <button id="table" class="active">TABLE</button>
+    <button id="sphere">SPHERE</button>
+    <button id="helix">HELIX</button>
+    <button id="grid">GRID</button>
+    <button id="tetrahedron">TETRAHEDRON</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import TWEEN from 'three/addons/libs/tween.module.js';
+    import { TrackballControls } from 'three/addons/controls/TrackballControls.js';
+    import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+    const GOOGLE_CLIENT_ID = '432746868801-es68saldlabcqvus4dt80q9ouk7ejt1h.apps.googleusercontent.com';
+    const SPREADSHEET_ID = '1NFBsNU5pxNuEUgNMW2-7GAwr2NbG3EsyjGj663LgKXo';
+    const SHEET_NAME = 'Data Template';
+    const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+    const CARD_WIDTH = 180;
+    const CARD_HEIGHT = 240;
+
+    let camera, scene, renderer, controls;
+    let customers = [];
+    const objects = [];
+    const targets = { table: [], sphere: [], helix: [], grid: [], tetrahedron: [] };
+    const statusEl = document.getElementById('status');
+    const loginStatusEl = document.getElementById('loginStatus');
+
+    function parseSheetValues(values) {
+      if (!Array.isArray(values) || values.length < 2) return [];
+      const headers = values[0].map(h => String(h ?? '').trim().toLowerCase());
+      return values.slice(1).filter(row => row.some(cell => String(cell ?? '').trim() !== '')).map(valuesRow => {
+        const record = {};
+        headers.forEach((header, index) => record[header] = String(valuesRow[index] ?? '').trim());
+        const netWorthText = record['net worth'] || record.networth || '0';
+        return {
+          name: record.name || 'Unknown customer',
+          photo: record.photo || '',
+          age: record.age || 'N/A',
+          country: record.country || 'N/A',
+          interest: record.interest || 'N/A',
+          netWorthText,
+          netWorth: parseMoney(netWorthText)
+        };
+      });
+    }
+
+    async function loadCustomersFromGoogleSheets(accessToken) {
+      const range = `${SHEET_NAME}!A1:F201`;
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SPREADSHEET_ID)}/values/${encodeURIComponent(range)}`;
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error?.message || `Google Sheets request failed (HTTP ${response.status}).`);
+      }
+      const data = parseSheetValues(result.values || []);
+      if (!data.length) throw new Error('No customer records were found. Check the worksheet name and data range.');
+      buildCustomers(data);
+      statusEl.textContent = `${data.length} customer records loaded from Google Sheets.`;
+      document.getElementById('loginScreen').style.display = 'none';
+      ['info', 'legend', 'help', 'menu'].forEach(id => {
+        document.getElementById(id).style.visibility = 'visible';
+      });
+    }
+
+    function setupGoogleSignIn() {
+      const signInButton = document.getElementById('googleSignIn');
+      signInButton.addEventListener('click', () => {
+        if (GOOGLE_CLIENT_ID.startsWith('PASTE_') || SPREADSHEET_ID.startsWith('PASTE_')) {
+          loginStatusEl.textContent = 'Setup required: add your Google Client ID and Spreadsheet ID to this HTML file.';
+          return;
+        }
+        if (!window.google?.accounts?.oauth2) {
+          loginStatusEl.textContent = 'Google sign-in is loading. Please wait a moment and try again.';
+          return;
+        }
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: SHEETS_SCOPE,
+          callback: async (tokenResponse) => {
+            if (tokenResponse.error) {
+              loginStatusEl.textContent = `Google sign-in failed: ${tokenResponse.error}`;
+              return;
+            }
+            signInButton.disabled = true;
+            loginStatusEl.textContent = 'Signed in. Loading customer records...';
+            try {
+              await loadCustomersFromGoogleSheets(tokenResponse.access_token);
+            } catch (error) {
+              console.error(error);
+              loginStatusEl.textContent = `Could not load Google Sheet: ${error.message}`;
+            } finally {
+              signInButton.disabled = false;
+            }
+          }
+        });
+        tokenClient.requestAccessToken();
+      });
+    }
+
+    function parseMoney(value) {
+      const number = Number(String(value).replace(/[^0-9.-]/g, ''));
+      return Number.isFinite(number) ? number : 0;
+    }
+
+    function formatMoney(value) {
+      return '$' + value.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+
+    function getWorthClass(value) {
+      if (value < 100000) return 'low';
+      if (value <= 200000) return 'medium';
+      return 'high';
+    }
+
+    function countryCode(country) {
+      const value = String(country || '').trim();
+      const known = {
+        'Malaysia': 'MY', 'United States': 'US', 'United States of America': 'US',
+        'Singapore': 'SG', 'United Kingdom': 'UK', 'Australia': 'AU',
+        'Canada': 'CA', 'India': 'IN', 'China': 'CN', 'Japan': 'JP',
+        'Indonesia': 'ID', 'Thailand': 'TH', 'Philippines': 'PH',
+        'Vietnam': 'VN', 'New Zealand': 'NZ', 'Germany': 'DE',
+        'France': 'FR', 'South Korea': 'KR', 'Korea': 'KR'
+      };
+      return known[value] || (value.length <= 3 ? value.toUpperCase() : value.slice(0, 2).toUpperCase());
+    }
+
+    function makeCard(customer, index) {
+      const card = document.createElement('div');
+      card.className = `customer-card ${getWorthClass(customer.netWorth)}`;
+      card.title = `Net Worth: ${formatMoney(customer.netWorth)}`;
+
+      const header = document.createElement('div');
+      header.className = 'card-header';
+      const country = document.createElement('span');
+      country.textContent = countryCode(customer.country);
+      const age = document.createElement('span');
+      age.textContent = customer.age;
+      header.append(country, age);
+      card.appendChild(header);
+
+      const photo = document.createElement('img');
+      photo.alt = `${customer.name} photo`;
+      photo.src = customer.photo;
+      photo.onerror = () => {
+        photo.onerror = null;
+        photo.src = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="132"><rect width="100%" height="100%" fill="#34495e"/><text x="50%" y="55%" text-anchor="middle" font-size="38" fill="white">${(customer.name || '?').trim().charAt(0).toUpperCase()}</text></svg>`
+        );
+      };
+      card.appendChild(photo);
+
+      const name = document.createElement('div');
+      name.className = 'customer-name';
+      name.textContent = customer.name;
+      card.appendChild(name);
+
+      const interest = document.createElement('div');
+      interest.className = 'customer-meta';
+      interest.textContent = customer.interest;
+      card.appendChild(interest);
+
+      return card;
+    }
+
+    function init() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 20000);
+      camera.position.set(0, 0, 5600);
+
+      renderer = new CSS3DRenderer();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.getElementById('container').appendChild(renderer.domElement);
+
+      controls = new TrackballControls(camera, renderer.domElement);
+      controls.minDistance = 700;
+      controls.maxDistance = 14000;
+      controls.addEventListener('change', render);
+
+      window.addEventListener('resize', onWindowResize);
+
+      for (const layout of ['table', 'sphere', 'helix', 'grid', 'tetrahedron']) {
+        document.getElementById(layout).addEventListener('click', () => {
+          setActiveButton(layout);
+          transform(targets[layout], 1800);
+        });
+      }
+    }
+
+    function buildCustomers(data) {
+      customers = data;
+      for (const object of objects) scene.remove(object);
+      objects.length = 0;
+      for (const layout of Object.keys(targets)) targets[layout].length = 0;
+
+      customers.forEach((customer, i) => {
+        const element = makeCard(customer, i);
+        const object = new CSS3DObject(element);
+        object.position.set(
+          (Math.random() - 0.5) * 5000,
+          (Math.random() - 0.5) * 4000,
+          (Math.random() - 0.5) * 5000
+        );
+        scene.add(object);
+        objects.push(object);
+
+        const tableTarget = new THREE.Object3D();
+        tableTarget.position.x = (i % 20) * 195 - 1852.5;
+        tableTarget.position.y = -(Math.floor(i / 20) * 245) + 1102.5;
+        targets.table.push(tableTarget);
+
+        const sphereTarget = new THREE.Object3D();
+        const phi = Math.acos(-1 + (2 * i) / customers.length);
+        const theta = Math.sqrt(customers.length * Math.PI) * phi;
+        sphereTarget.position.setFromSphericalCoords(1250, phi, theta);
+        sphereTarget.lookAt(sphereTarget.position.clone().multiplyScalar(2));
+        targets.sphere.push(sphereTarget);
+
+        const helixTarget = new THREE.Object3D();
+        const strandIndex = Math.floor(i / 100);
+        const indexInStrand = i % 100;
+        const helixTheta = indexInStrand * 0.20 + Math.PI + strandIndex * Math.PI;
+        const helixY = -(indexInStrand * 18) + 900;
+        helixTarget.position.setFromCylindricalCoords(1050, helixTheta, helixY);
+        helixTarget.lookAt(new THREE.Vector3(
+          helixTarget.position.x * 2,
+          helixTarget.position.y,
+          helixTarget.position.z * 2
+        ));
+        targets.helix.push(helixTarget);
+
+        const gridTarget = new THREE.Object3D();
+        const column = i % 5;
+        const row = Math.floor(i / 5) % 4;
+        const depth = Math.floor(i / 20);
+        gridTarget.position.x = column * 300 - 600;
+        gridTarget.position.y = -row * 330 + 500;
+        gridTarget.position.z = depth * 520 - 2340;
+        targets.grid.push(gridTarget);
+      });
+
+      // Build a regular tetrahedron and distribute customer cards across its four triangular faces.
+      const tetrahedronTargets = createTetrahedronTargets(customers.length);
+      targets.tetrahedron.push(...tetrahedronTargets);
+
+      statusEl.textContent = `${customers.length} customer record(s) loaded.`;
+      transform(targets.table, 1800);
+    }
+
+
+    function createTetrahedronTargets(totalCards) {
+      if (!totalCards) return [];
+
+      // A larger tetrahedron gives the 50 cards on each face room to breathe.
+      const vertices = [
+        new THREE.Vector3(0, 1900, 0),
+        new THREE.Vector3(-1550, -633, 895),
+        new THREE.Vector3(1550, -633, 895),
+        new THREE.Vector3(0, -633, -1790)
+      ];
+      const tetrahedronCenter = vertices.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / 4);
+      const faceDefinitions = [
+        [0, 1, 2],
+        [0, 2, 3],
+        [0, 3, 1],
+        [1, 3, 2]
+      ];
+
+      const targetsForCards = [];
+      const cardsPerFace = Math.floor(totalCards / 4);
+      const extraCards = totalCards % 4;
+      const cardScale = 0.62;
+
+      faceDefinitions.forEach((indices, faceIndex) => {
+        const faceCardCount = cardsPerFace + (faceIndex < extraCards ? 1 : 0);
+        if (!faceCardCount) return;
+
+        const a = vertices[indices[0]];
+        const b = vertices[indices[1]];
+        const c = vertices[indices[2]];
+        const faceCenter = a.clone().add(b).add(c).multiplyScalar(1 / 3);
+        const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        if (normal.dot(faceCenter.clone().sub(tetrahedronCenter)) < 0) normal.negate();
+
+        let divisions = 12;
+        let candidates = [];
+        while (candidates.length < faceCardCount) {
+          candidates = [];
+          for (let row = 1; row < divisions; row++) {
+            for (let column = 1; column < divisions - row; column++) {
+              const weightB = column / divisions;
+              const weightC = row / divisions;
+              const weightA = 1 - weightB - weightC;
+              if (weightA > 0) candidates.push([weightA, weightB, weightC]);
+            }
+          }
+          if (candidates.length < faceCardCount) divisions++;
+        }
+
+        // Select evenly distributed interior positions from the triangular grid.
+        for (let cardIndex = 0; cardIndex < faceCardCount; cardIndex++) {
+          const candidateIndex = Math.floor((cardIndex + 0.5) * candidates.length / faceCardCount);
+          const [weightA, weightB, weightC] = candidates[candidateIndex];
+          const position = a.clone().multiplyScalar(weightA)
+            .add(b.clone().multiplyScalar(weightB))
+            .add(c.clone().multiplyScalar(weightC));
+          const target = new THREE.Object3D();
+          target.position.copy(position);
+          target.lookAt(position.clone().add(normal));
+          target.scale.setScalar(cardScale);
+          targetsForCards.push(target);
+        }
+      });
+
+      return targetsForCards;
+    }
+
+    function setActiveButton(layout) {
+      document.querySelectorAll('#menu button').forEach(button => button.classList.remove('active'));
+      document.getElementById(layout).classList.add('active');
+    }
+
+    function transform(layoutTargets, duration) {
+      if (!layoutTargets.length) return;
+      TWEEN.removeAll();
+      objects.forEach((object, i) => {
+        const target = layoutTargets[i];
+        new TWEEN.Tween(object.position)
+          .to({ x: target.position.x, y: target.position.y, z: target.position.z }, duration + Math.random() * 500)
+          .easing(TWEEN.Easing.Exponential.InOut).start();
+        new TWEEN.Tween(object.rotation)
+          .to({ x: target.rotation.x, y: target.rotation.y, z: target.rotation.z }, duration + Math.random() * 500)
+          .easing(TWEEN.Easing.Exponential.InOut).start();
+        new TWEEN.Tween(object.scale)
+          .to({ x: target.scale.x, y: target.scale.y, z: target.scale.z }, duration + Math.random() * 500)
+          .easing(TWEEN.Easing.Exponential.InOut).start();
+      });
+      new TWEEN.Tween({ progress: 0 })
+        .to({ progress: 1 }, duration + 500)
+        .onUpdate(render).start();
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      controls.handleResize();
+      render();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      TWEEN.update();
+      controls.update();
+    }
+
+    function render() {
+      renderer.render(scene, camera);
+    }
+
+    function start() {
+      init();
+      animate();
+      setupGoogleSignIn();
+    }
+
+    start();
+  </script>
+</body>
+</html>
